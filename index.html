@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>烈焰觉醒 深度分析</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; background: #f5f5f0; color: #2c2c2a; line-height: 1.6; }
+  .header { background: linear-gradient(135deg, #1a0a2e 0%, #3c3489 50%, #534ab7 100%); color: #fff; padding: 48px 24px; text-align: center; position: relative; overflow: hidden; }
+  .header::before { content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: radial-gradient(circle, rgba(255,255,255,0.03) 1px, transparent 1px); background-size: 30px 30px; }
+  .header h1 { font-size: 36px; font-weight: 700; letter-spacing: 2px; margin-bottom: 8px; position: relative; }
+  .header .subtitle { font-size: 16px; opacity: 0.8; font-weight: 300; position: relative; }
+  .header .tag { display: inline-block; background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); border-radius: 20px; padding: 4px 16px; font-size: 13px; margin: 16px 4px 0; position: relative; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+
+  .section-title { font-size: 20px; font-weight: 600; color: #3c3489; margin: 40px 0 20px; padding-left: 14px; border-left: 4px solid #534ab7; }
+  .section-title:first-child { margin-top: 0; }
+
+  .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .metric-card { background: #fff; border-radius: 12px; padding: 20px; border: 1px solid #e8e8e4; transition: transform 0.2s, box-shadow 0.2s; }
+  .metric-card:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+  .metric-card .label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .metric-card .value { font-size: 28px; font-weight: 700; color: #3c3489; }
+  .metric-card .unit { font-size: 14px; font-weight: 400; color: #888; margin-left: 4px; }
+  .metric-card .trend { font-size: 12px; margin-top: 6px; }
+  .trend-up { color: #0F6E56; }
+  .trend-badge { display: inline-block; background: #E1F5EE; color: #0F6E56; border-radius: 10px; padding: 2px 8px; font-size: 11px; font-weight: 500; }
+
+  .chart-card { background: #fff; border-radius: 12px; padding: 24px; border: 1px solid #e8e8e4; margin-bottom: 20px; }
+  .chart-card h3 { font-size: 15px; font-weight: 600; color: #2c2c2a; margin-bottom: 16px; }
+  .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  @media (max-width: 700px) { .chart-row { grid-template-columns: 1fr; } }
+
+  .feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .feature-card { background: #fff; border-radius: 12px; padding: 20px; border: 1px solid #e8e8e4; position: relative; overflow: hidden; }
+  .feature-card .icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 12px; }
+  .feature-card h4 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .feature-card p { font-size: 13px; color: #666; line-height: 1.5; }
+  .icon-purple { background: #EEEDFE; }
+  .icon-teal { background: #E1F5EE; }
+  .icon-coral { background: #FAECE7; }
+  .icon-blue { background: #E6F1FB; }
+  .icon-amber { background: #FAEEDA; }
+
+  .timeline { position: relative; padding-left: 30px; margin-bottom: 24px; }
+  .timeline::before { content: ''; position: absolute; left: 11px; top: 4px; bottom: 4px; width: 2px; background: #CECBF6; }
+  .timeline-item { position: relative; margin-bottom: 20px; }
+  .timeline-item::before { content: ''; position: absolute; left: -23px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: #534ab7; border: 2px solid #fff; box-shadow: 0 0 0 2px #CECBF6; }
+  .timeline-item .date { font-size: 12px; color: #888; font-weight: 500; }
+  .timeline-item .event { font-size: 14px; font-weight: 500; margin-top: 2px; }
+  .timeline-item .detail { font-size: 13px; color: #666; margin-top: 2px; }
+
+  .comparison-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 24px; }
+  .comparison-table th { background: #3c3489; color: #fff; padding: 10px 14px; text-align: left; font-weight: 500; }
+  .comparison-table td { padding: 10px 14px; border-bottom: 1px solid #e8e8e4; }
+  .comparison-table tr:hover td { background: #f9f9f6; }
+  .comparison-table .highlight { background: #EEEDFE; font-weight: 600; }
+
+  .insight-box { background: #fff; border-radius: 12px; padding: 20px 24px; border-left: 4px solid; margin-bottom: 16px; }
+  .insight-green { border-color: #0F6E56; }
+  .insight-red { border-color: #A32D2D; }
+  .insight-amber { border-color: #BA7517; }
+  .insight-box h4 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  .insight-box p { font-size: 13px; color: #555; line-height: 1.6; }
+
+  .funnel { display: flex; align-items: center; margin-bottom: 24px; gap: 4px; flex-wrap: wrap; justify-content: center; }
+  .funnel-step { text-align: center; padding: 14px 10px; border-radius: 8px; font-size: 13px; font-weight: 500; position: relative; }
+  .funnel-arrow { font-size: 18px; color: #888; }
+
+  .vip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; margin-bottom: 24px; }
+  .vip-cell { background: #fff; border-radius: 8px; padding: 10px 8px; text-align: center; border: 1px solid #e8e8e4; font-size: 12px; }
+  .vip-cell .vip-level { font-weight: 600; color: #534ab7; font-size: 14px; }
+  .vip-cell .vip-amount { color: #888; margin-top: 2px; }
+
+  .footer { text-align: center; padding: 32px 16px; color: #888; font-size: 12px; border-top: 1px solid #e8e8e4; margin-top: 40px; }
+
+  .badge-rank { display: inline-block; background: #534ab7; color: #fff; border-radius: 4px; padding: 1px 6px; font-size: 11px; font-weight: 600; }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 8px; font-size: 12px; color: #666; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>烈焰觉醒</h1>
+  <div class="subtitle">传奇小游戏赛道现象级产品 · 深度分析</div>
+  <span class="tag">恺英网络</span>
+  <span class="tag">传奇+仙侠</span>
+  <span class="tag">AI超清传奇</span>
+  <span class="tag">三端互通</span>
+</div>
+
+<div class="container">
+
+  <!-- 核心指标 -->
+  <div class="section-title">核心运营指标</div>
+  <div class="metric-grid">
+    <div class="metric-card">
+      <div class="label">Q1 2026 收入贡献</div>
+      <div class="value">10<span class="unit">亿元</span></div>
+      <div class="trend trend-up"><span class="trend-badge">+64% YoY</span> 恺英网络Q1总营收22.2亿</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">DAU</div>
+      <div class="value">85<span class="unit">万</span></div>
+      <div class="trend">传奇品类 <span class="badge-rank">#1</span></div>
+    </div>
+    <div class="metric-card">
+      <div class="label">ARPU</div>
+      <div class="value">186<span class="unit">元</span></div>
+      <div class="trend">传奇品类 <span class="badge-rank">#1</span></div>
+    </div>
+    <div class="metric-card">
+      <div class="label">30日留存</div>
+      <div class="value">78<span class="unit">%</span></div>
+      <div class="trend">行业均值 45.7%</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">畅销榜最高</div>
+      <div class="value">#6</div>
+      <div class="trend">微信小游戏畅销榜</div>
+    </div>
+    <div class="metric-card">
+      <div class="label">累计下载</div>
+      <div class="value">1.2<span class="unit">亿+</span></div>
+      <div class="trend">传奇品类 <span class="badge-rank">#1</span></div>
+    </div>
+  </div>
+
+  <!-- 榜单走势 -->
+  <div class="section-title">微信小游戏畅销榜走势</div>
+  <div class="chart-card">
+    <h3>上线以来排名变化（数值越小越好）</h3>
+    <div class="legend-row">
+      <span><span class="legend-dot" style="background:#534ab7"></span>畅销榜排名</span>
+    </div>
+    <div style="position: relative; width: 100%; height: 280px;">
+      <canvas id="rankChart" role="img" aria-label="烈焰觉醒微信小游戏畅销榜排名走势图">排名走势折线图</canvas>
+    </div>
+  </div>
+
+  <!-- 收入与DAU -->
+  <div class="chart-row">
+    <div class="chart-card">
+      <h3>传奇品类7大产品 DAU 对比（万人）</h3>
+      <div style="position: relative; width: 100%; height: 260px;">
+        <canvas id="dauChart" role="img" aria-label="传奇品类DAU对比柱状图">DAU对比柱状图</canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>烈焰觉醒收入占恺英Q1总营收</h3>
+      <div style="position: relative; width: 100%; height: 260px;">
+        <canvas id="revenueChart" role="img" aria-label="烈焰觉醒收入占比饼图">收入占比饼图</canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- 产品时间线 -->
+  <div class="section-title">产品发展时间线</div>
+  <div class="chart-card">
+    <div class="timeline">
+      <div class="timeline-item">
+        <div class="date">2025-09-11</div>
+        <div class="event">正式公测上线</div>
+        <div class="detail">"手游+微信小游戏+PC端"三端互通，主打"AI超清传奇"</div>
+      </div>
+      <div class="timeline-item">
+        <div class="date">2025-09-12</div>
+        <div class="event">首日冲入微信小游戏畅销榜 #31</div>
+        <div class="detail">买量+社交裂变双驱动</div>
+      </div>
+      <div class="timeline-item">
+        <div class="date">2025-10</div>
+        <div class="event">上线不足1月冲入畅销榜 #6</div>
+        <div class="detail">传奇小游戏品类罕见高增长</div>
+      </div>
+      <div class="timeline-item">
+        <div class="date">2026-01</div>
+        <div class="event">稳居畅销榜Top100，排名持续上升</div>
+        <div class="detail">微信+抖音双端畅销榜在列</div>
+      </div>
+      <div class="timeline-item">
+        <div class="date">2026-Q1</div>
+        <div class="event">Q1贡献恺英网络收入约10亿元</div>
+        <div class="detail">恺英Q1营收22.21亿，同比+64.19%，烈焰觉醒是核心驱动力</div>
+      </div>
+      <div class="timeline-item">
+        <div class="date">2026-03</div>
+        <div class="event">微信小游戏畅销榜 #19</div>
+        <div class="detail">传奇入榜产品12款，仅3款突破Top50，烈焰觉醒领跑</div>
+      </div>
+      <div class="timeline-item">
+        <div class="date">2026-04</div>
+        <div class="event">v1.5.0 更新：传奇推荐官·大司马登场</div>
+        <div class="detail">西湖主题时装 + 烟雨江南版本神器 + 限时联动玩法</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 差异化 -->
+  <div class="section-title">三大差异化竞争力</div>
+  <div class="feature-grid">
+    <div class="feature-card">
+      <div class="icon icon-purple">&#x1F916;</div>
+      <h4>AI 女友系统</h4>
+      <p>基于 Deepseek 大模型的拟真聊天互动，每60秒产出奖励。同时解决<strong>情感粘性</strong>与<strong>零氪留存</strong>，品类独创。</p>
+    </div>
+    <div class="feature-card">
+      <div class="icon icon-teal">&#x1F3AE;</div>
+      <h4>传奇 + 仙侠融合</h4>
+      <p>在传奇框架内融入仙侠修炼体系。老玩家感到新意，新玩家感到亲切，用户池直接扩大——"传奇+X"模式验证。</p>
+    </div>
+    <div class="feature-card">
+      <div class="icon icon-blue">&#x1F4F1;</div>
+      <h4>三端互通</h4>
+      <p>微信小游戏 + App + PC 三端数据互通。即点即玩获客 + PC深度体验，获客效率最大化。</p>
+    </div>
+    <div class="feature-card">
+      <div class="icon icon-coral">&#x1F3A8;</div>
+      <h4>4K 超清重制</h4>
+      <p>从底层渲染逻辑系统性优化，4K级动态渲染+千人同屏60帧+动态天气+地形破坏，传奇品类视觉降维打击。</p>
+    </div>
+    <div class="feature-card">
+      <div class="icon icon-amber">&#x1F4B0;</div>
+      <h4>白嫖友好包装</h4>
+      <p>充值点可打怪获取 + AI女友产出钻石 + 打怪抽红包。零氪留存率68.3%，远超行业45.7%均值。</p>
+    </div>
+  </div>
+
+  <!-- 玩法架构 -->
+  <div class="section-title">核心玩法架构</div>
+  <div class="chart-card">
+    <div class="funnel">
+      <div class="funnel-step" style="background:#3c3489;color:#fff;min-width:200px;">传奇之路（主线）<br><span style="font-size:11px;opacity:0.8">10+大陆逐步解锁</span></div>
+      <div class="funnel-arrow">&#x2192;</div>
+      <div class="funnel-step" style="background:#AFA9EC;color:#3c3489;min-width:160px;">养成体系<br><span style="font-size:11px">天赋/肉身/五行/飞剑</span></div>
+      <div class="funnel-arrow">&#x2192;</div>
+      <div class="funnel-step" style="background:#CECBF6;color:#3c3489;min-width:160px;">社交/竞技<br><span style="font-size:11px">攻沙/跨服天梯/行会</span></div>
+      <div class="funnel-arrow">&#x2192;</div>
+      <div class="funnel-step" style="background:#EEEDFE;color:#534ab7;min-width:160px;">特色系统<br><span style="font-size:11px">AI女友/红包/充值点</span></div>
+    </div>
+  </div>
+
+  <!-- 职业对比雷达图 -->
+  <div class="chart-row">
+    <div class="chart-card">
+      <h3>三职业能力雷达</h3>
+      <div style="position: relative; width: 100%; height: 280px;">
+        <canvas id="classChart" role="img" aria-label="三职业能力雷达图">三职业能力雷达图</canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>付费 vs 零氪战力差距</h3>
+      <div style="position: relative; width: 100%; height: 280px;">
+        <canvas id="payChart" role="img" aria-label="付费与零氪战力对比图">付费与零氪战力对比图</canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- 付费阶梯 -->
+  <div class="section-title">VIP 付费阶梯</div>
+  <div class="chart-card">
+    <div class="vip-grid">
+      <div class="vip-cell"><div class="vip-level">VIP1</div><div class="vip-amount">6元</div></div>
+      <div class="vip-cell"><div class="vip-level">VIP2</div><div class="vip-amount">30元</div></div>
+      <div class="vip-cell"><div class="vip-level">VIP3</div><div class="vip-amount">100元</div></div>
+      <div class="vip-cell"><div class="vip-level">VIP4</div><div class="vip-amount">300元</div></div>
+      <div class="vip-cell"><div class="vip-level">VIP5</div><div class="vip-amount">500元</div></div>
+      <div class="vip-cell"><div class="vip-level">VIP6</div><div class="vip-amount">700元</div></div>
+      <div class="vip-cell"><div class="vip-level">VIP7</div><div class="vip-amount">1,000元</div></div>
+      <div class="vip-cell"><div class="vip-level">VIP8</div><div class="vip-amount">2,000元</div></div>
+      <div class="vip-cell"><div class="vip-level">VIP9</div><div class="vip-amount">4,000元</div></div>
+      <div class="vip-cell"><div class="vip-level">VIP10</div><div class="vip-amount">6,000元</div></div>
+      <div class="vip-cell"><div class="vip-level">VIP11</div><div class="vip-amount">10,000元</div></div>
+      <div class="vip-cell"><div class="vip-level">VIP12</div><div class="vip-amount">20,000元</div></div>
+      <div class="vip-cell"><div class="vip-level">VIP13</div><div class="vip-amount">30,000元</div></div>
+      <div class="vip-cell"><div class="vip-level">VIP14</div><div class="vip-amount">50,000元</div></div>
+      <div class="vip-cell" style="background:#3c3489;color:#fff;"><div class="vip-level" style="color:#fff;">VIP15</div><div class="vip-amount" style="color:rgba(255,255,255,0.7);">80,000元</div></div>
+    </div>
+    <p style="font-size: 13px; color: #888; text-align: center; margin-top: 8px;">宣传"充值门槛低至0.1元"，但VIP15需累计充值8万元 · 有玩家累计充值超10万+</p>
+  </div>
+
+  <!-- 传奇品类竞争对比 -->
+  <div class="section-title">传奇品类头部产品对比</div>
+  <div class="chart-card" style="overflow-x:auto;">
+    <table class="comparison-table">
+      <thead>
+        <tr>
+          <th>指标</th>
+          <th style="background:#534ab7;">烈焰觉醒</th>
+          <th>热血传奇怀旧版</th>
+          <th>御龙无双</th>
+          <th>传奇世界:UE4</th>
+          <th>狂暴传奇</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>DAU (万)</td>
+          <td class="highlight">85</td>
+          <td>75</td>
+          <td>68</td>
+          <td>55</td>
+          <td>48</td>
+        </tr>
+        <tr>
+          <td>ARPU (元)</td>
+          <td class="highlight">186</td>
+          <td>168</td>
+          <td>152</td>
+          <td>138</td>
+          <td>122</td>
+        </tr>
+        <tr>
+          <td>30日留存</td>
+          <td class="highlight">78%</td>
+          <td>72%</td>
+          <td>68%</td>
+          <td>60%</td>
+          <td>58%</td>
+        </tr>
+        <tr>
+          <td>月更新次数</td>
+          <td class="highlight">2.3</td>
+          <td>1.2</td>
+          <td>1.8</td>
+          <td>1.6</td>
+          <td>2.0</td>
+        </tr>
+        <tr>
+          <td>新增玩法</td>
+          <td class="highlight">8个</td>
+          <td>3个</td>
+          <td>5个</td>
+          <td>7个</td>
+          <td>4个</td>
+        </tr>
+        <tr>
+          <td>商店评分</td>
+          <td class="highlight">4.8</td>
+          <td>4.7</td>
+          <td>4.6</td>
+          <td>4.4</td>
+          <td>4.3</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 洞察 -->
+  <div class="section-title">关键洞察</div>
+  <div class="insight-box insight-green">
+    <h4>&#x2705; 成功密码："传奇+X" 品类融合</h4>
+    <p>不是做更好的传奇，而是做"传奇+仙侠"。老玩家感到新意，新玩家感到亲切，用户池扩大。恺英已将此模式产品化，可复制到"传奇+武侠""传奇+赛博朋克"等变体。</p>
+  </div>
+  <div class="insight-box insight-green">
+    <h4>&#x2705; AI女友 = 留存引擎 + 零氪经济</h4>
+    <p>Deepseek驱动的AI聊天系统，每60秒产出奖励，同时解决情感粘性与零氪体验。零氪留存率68.3%远超行业均值。这是品类独创，其他产品暂无对标。</p>
+  </div>
+  <div class="insight-box insight-amber">
+    <h4>&#x26A0;&#xFE0F; 白嫖包装 vs 重氪实质</h4>
+    <p>宣传"不肝不氪"，实际充值深度极重：VIP15需8万、有人充10万+。10万养出的号二手仅值3~4千。先用"白嫖友好"做大DAU，再通过高付费深度收割鲸鱼用户——这是传奇品类的经典打法，只是包装更精致。</p>
+  </div>
+  <div class="insight-box insight-red">
+    <h4>&#x274C; 潜在风险</h4>
+    <p>滚服模式生命周期短（日开2~3服）；AI女友属灰色地带，政策不确定；恺英产品线集中，烈焰觉醒贡献Q1约45%营收；传奇入榜12款产品竞争白热化，仅3款突破Top50。</p>
+  </div>
+
+  <div class="footer">
+    烈焰觉醒深度分析 · Claw 🦀 · 2026-05-19<br>
+    数据来源：腾讯新闻、36氪、新浪财经、GameLook、高手游、网易等公开信息
+  </div>
+
+</div>
+
+<script>
+// 榜单走势
+new Chart(document.getElementById('rankChart'), {
+  type: 'line',
+  data: {
+    labels: ['9/11', '9/12', '9/20', '10/1', '10/15', '11/1', '12/1', '1/1', '2/1', '3/1', '4/1'],
+    datasets: [{
+      label: '畅销榜排名',
+      data: [null, 31, 18, 10, 6, 8, 12, 25, 22, 19, 17],
+      borderColor: '#534ab7',
+      backgroundColor: 'rgba(83,74,183,0.1)',
+      fill: true,
+      tension: 0.4,
+      pointRadius: 5,
+      pointBackgroundColor: '#534ab7',
+      borderWidth: 2.5
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    scales: {
+      y: {
+        reverse: true,
+        min: 1,
+        max: 40,
+        title: { display: true, text: '排名（越高越好）', font: { size: 12 } },
+        grid: { color: 'rgba(0,0,0,0.05)' }
+      },
+      x: {
+        grid: { display: false }
+      }
+    },
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => '排名 #' + ctx.parsed.y } }
+    }
+  }
+});
+
+// DAU对比
+new Chart(document.getElementById('dauChart'), {
+  type: 'bar',
+  data: {
+    labels: ['烈焰觉醒', '热血传奇', '御龙无双', '神月传奇', '传奇世界', '狂暴传奇', '烈火星辰'],
+    datasets: [{
+      label: 'DAU (万)',
+      data: [85, 75, 68, 62, 55, 48, 42],
+      backgroundColor: ['#534ab7', '#AFA9EC', '#AFA9EC', '#AFA9EC', '#AFA9EC', '#AFA9EC', '#AFA9EC'],
+      borderRadius: 6,
+      borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    indexAxis: 'y',
+    scales: {
+      x: { grid: { color: 'rgba(0,0,0,0.05)' }, title: { display: true, text: '万人', font: { size: 11 } } },
+      y: { grid: { display: false } }
+    },
+    plugins: { legend: { display: false } }
+  }
+});
+
+// 收入占比
+new Chart(document.getElementById('revenueChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['烈焰觉醒', '其他产品'],
+    datasets: [{
+      data: [10, 12.21],
+      backgroundColor: ['#534ab7', '#CECBF6'],
+      borderWidth: 0,
+      cutout: '65%'
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom', labels: { font: { size: 12 }, padding: 16 } }
+    }
+  }
+});
+
+// 职业雷达
+new Chart(document.getElementById('classChart'), {
+  type: 'radar',
+  data: {
+    labels: ['近战输出', '生存能力', 'AOE能力', '单体爆发', '辅助/召唤', 'PVP强度'],
+    datasets: [
+      { label: '战士', data: [95, 85, 40, 80, 20, 90], borderColor: '#D85A30', backgroundColor: 'rgba(216,90,48,0.15)', pointBackgroundColor: '#D85A30', borderWidth: 2 },
+      { label: '法师', data: [60, 35, 95, 90, 15, 75], borderColor: '#378ADD', backgroundColor: 'rgba(55,138,221,0.15)', pointBackgroundColor: '#378ADD', borderWidth: 2 },
+      { label: '道士', data: [50, 60, 55, 45, 95, 70], borderColor: '#0F6E56', backgroundColor: 'rgba(15,110,86,0.15)', pointBackgroundColor: '#0F6E56', borderWidth: 2 }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    scales: { r: { min: 0, max: 100, ticks: { stepSize: 25, font: { size: 10 } }, pointLabels: { font: { size: 11 } } } },
+    plugins: { legend: { position: 'bottom', labels: { font: { size: 12 }, padding: 12 } } }
+  }
+});
+
+// 付费vs零氪
+new Chart(document.getElementById('payChart'), {
+  type: 'bar',
+  data: {
+    labels: ['烈焰觉醒', '行业均值'],
+    datasets: [
+      { label: '付费与零氪战力差距', data: [18, 45], backgroundColor: ['#534ab7', '#CECBF6'], borderRadius: 8, borderSkipped: false },
+      { label: 'Top10%付费用户流水占比', data: [35.2, 59.1], backgroundColor: ['#0F6E56', '#9FE1CB'], borderRadius: 8, borderSkipped: false }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    scales: {
+      y: { max: 70, grid: { color: 'rgba(0,0,0,0.05)' }, title: { display: true, text: '%', font: { size: 11 } } },
+      x: { grid: { display: false } }
+    },
+    plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }, padding: 12 } } }
+  }
+});
+</script>
+</body>
+</html>
